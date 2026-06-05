@@ -289,7 +289,23 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
           <TriggerCard
             type={state.trigger_type}
             config={state.trigger_config}
-            onTypeChange={(t) => patchTop("trigger_type", t)}
+            onTypeChange={(t) => {
+              setState((s) => {
+                let defaultConf: Record<string, unknown> = {}
+                if (t === "keyword_match") {
+                  defaultConf = { keywords: [], match_type: "contains" }
+                } else if (t === "tag_added") {
+                  defaultConf = { tag_id: "" }
+                } else if (t === "time_based") {
+                  defaultConf = { schedule: "" }
+                }
+                return {
+                  ...s,
+                  trigger_type: t,
+                  trigger_config: defaultConf,
+                }
+              })
+            }}
             onConfigChange={(c) => patchTop("trigger_config", c)}
           />
           <StepList
@@ -420,6 +436,7 @@ function KeywordMatchConfig({
           onChange={(e) =>
             onChange({
               ...config,
+              match_type: config?.match_type ?? "contains",
               keywords: e.target.value
                 .split(",")
                 .map((s) => s.trim())

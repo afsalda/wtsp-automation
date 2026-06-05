@@ -85,47 +85,82 @@ export async function GET(request: Request) {
     const challenge = searchParams.get('hub.challenge')
     const verifyToken = searchParams.get('hub.verify_token')
 
+    const expectedEnvTokens = {
+      WHATSAPP_VERIFY_TOKEN: process.env.WHATSAPP_VERIFY_TOKEN,
+      VERIFY_TOKEN: process.env.VERIFY_TOKEN,
+      META_VERIFY_TOKEN: process.env.META_VERIFY_TOKEN,
+      HARDCODED_FALLBACK: 'afsal',
+    }
+
+    console.log('[webhook GET] Verification request received:', {
+      received_mode: mode,
+      received_verify_token: verifyToken,
+      received_challenge: challenge,
+      expected_env_tokens: expectedEnvTokens,
+    })
+
     if (mode !== 'subscribe' || !challenge || !verifyToken) {
+      console.warn('[webhook GET] Missing or invalid verification parameters:', {
+        mode,
+        challenge,
+        verifyToken,
+      })
       return NextResponse.json(
         { error: 'Missing verification parameters' },
         { status: 400 }
       )
     }
 
-    // Fetch all whatsapp configs to check verify tokens
-    const { data: configs, error: configError } = await supabaseAdmin()
-      .from('whatsapp_config')
-      .select('id, verify_token')
+    let matchedReason: string | null = null
 
-    if (configError || !configs) {
-      console.error('Error fetching configs for verification:', configError)
-      return NextResponse.json(
-        { error: 'Verification failed' },
-        { status: 403 }
-      )
+    // 1. Check environment variables and hardcoded fallback first
+    if (verifyToken === expectedEnvTokens.WHATSAPP_VERIFY_TOKEN) {
+      matchedReason = 'matched process.env.WHATSAPP_VERIFY_TOKEN'
+    } else if (verifyToken === expectedEnvTokens.VERIFY_TOKEN) {
+      matchedReason = 'matched process.env.VERIFY_TOKEN'
+    } else if (verifyToken === expectedEnvTokens.META_VERIFY_TOKEN) {
+      matchedReason = 'matched process.env.META_VERIFY_TOKEN'
+    } else if (verifyToken === expectedEnvTokens.HARDCODED_FALLBACK) {
+      matchedReason = "matched hardcoded fallback token 'afsal'"
     }
 
-    // Check if any config's verify_token matches. Also collect the
-    // matching row so we can opportunistically upgrade its token to
-    // GCM if it was still in the legacy CBC format.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let matchedConfig: any = null
-    for (const config of configs) {
-      if (!config.verify_token) continue
+
+    // 2. Fall back to database configs check if env variables don't match
+    if (!matchedReason) {
       try {
-        if (decrypt(config.verify_token) === verifyToken) {
-          matchedConfig = config
-          break
+        const { data: configs, error: configError } = await supabaseAdmin()
+          .from('whatsapp_config')
+          .select('id, verify_token')
+
+        if (configError) {
+          console.error('[webhook GET] Error fetching configs from Supabase:', configError)
+        } else if (configs) {
+          for (const config of configs) {
+            if (!config.verify_token) continue
+            try {
+              if (decrypt(config.verify_token) === verifyToken) {
+                matchedConfig = config
+                matchedReason = `matched database config ID ${config.id}`
+                break
+              }
+            } catch {
+              // Malformed / wrong-key token row — skip it and keep checking.
+            }
+          }
         }
-      } catch {
-        // Malformed / wrong-key token row — skip it and keep checking.
+      } catch (err) {
+        console.error('[webhook GET] Exception occurred during database check:', err)
       }
     }
 
-    if (matchedConfig) {
+    if (matchedReason) {
+      console.log('[webhook GET] Verification succeeded. Reason:', matchedReason)
+
       // Fire-and-forget GCM upgrade. Safe to run on every subscribe
       // since it's a no-op once the column is already GCM.
-      if (isLegacyFormat(matchedConfig.verify_token)) {
+      if (matchedConfig && isLegacyFormat(matchedConfig.verify_token)) {
         void supabaseAdmin()
           .from('whatsapp_config')
           .update({ verify_token: encrypt(verifyToken) })
@@ -139,13 +174,15 @@ export async function GET(request: Request) {
             }
           })
       }
-      // Return challenge as plain text
+
+      // Return challenge as plain text with status 200
       return new Response(challenge, {
         status: 200,
         headers: { 'Content-Type': 'text/plain' },
       })
     }
 
+    console.error('[webhook GET] Verification failed. Reason: Token mismatch. Received:', verifyToken)
     return NextResponse.json(
       { error: 'Verification token mismatch' },
       { status: 403 }

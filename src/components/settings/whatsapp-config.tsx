@@ -603,10 +603,7 @@ export function WhatsAppConfig() {
 
             <div className="space-y-2">
               <Label className="text-slate-300">
-                Two-step verification PIN
-                {!isRegistered && (
-                  <span className="ml-1 text-red-400">*</span>
-                )}
+                Two-step verification PIN <span className="text-slate-500 font-normal">(Optional)</span>
               </Label>
               <Input
                 type="text"
@@ -620,17 +617,15 @@ export function WhatsAppConfig() {
                 className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-500 tracking-widest"
               />
               <p className="text-xs text-slate-500 leading-relaxed">
-                Required the first time you connect a number, and any
-                time you swap to a different number. Set it in{' '}
+                Optional. Recommended the first time you connect a number, and any
+                time you swap to a different number, if you want wacrm to register the number automatically on Meta.
+                Set it in{' '}
                 <strong className="text-slate-300">
                   Meta Business Manager → WhatsApp Accounts → Phone
                   Numbers → Two-step verification
                 </strong>
-                . Without this PIN, Meta saves your credentials but
-                won&apos;t actually route inbound messages to wacrm —
-                the symptom that hits second numbers under a shared
-                WABA. Leave blank to keep an existing registration
-                untouched.
+                . Without registering the number (either here or via Meta), Meta won&apos;t route inbound messages to wacrm.
+                Leave blank if the number is already registered or you don&apos;t use two-step verification.
               </p>
             </div>
           </CardContent>

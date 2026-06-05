@@ -186,6 +186,14 @@ describe("validateTriggerForActivation", () => {
     ).toEqual([]);
   });
 
+  it("accepts a valid keyword_match config when match_type is omitted (defaults to contains)", () => {
+    expect(
+      validateTriggerForActivation("keyword_match", {
+        keywords: ["hello", "hi"],
+      }),
+    ).toEqual([]);
+  });
+
   it("rejects keyword_match with empty keyword array", () => {
     const issues = validateTriggerForActivation("keyword_match", {
       keywords: [],
