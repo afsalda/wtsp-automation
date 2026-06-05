@@ -538,7 +538,7 @@ function AddNodeButton({ onAdd }: { onAdd: (type: NodeType) => void }) {
         <Plus className="h-3.5 w-3.5" />
         Add node
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="border-slate-700 bg-slate-900">
+      <DropdownMenuContent align="end" className="border-slate-700 bg-slate-900 text-slate-100">
         {types.map((t) => {
           const meta = NODE_META[t];
           return (

@@ -694,7 +694,7 @@ function AddButton({ onPick }: { onPick: (t: AutomationStepType) => void }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          className="max-h-80 min-w-56 overflow-y-auto border-slate-700 bg-slate-900"
+          className="max-h-80 min-w-56 overflow-y-auto border-slate-700 bg-slate-900 text-slate-100"
         >
           {ADDABLE_STEPS.map((t) => {
             const Icon = STEP_META[t].icon
